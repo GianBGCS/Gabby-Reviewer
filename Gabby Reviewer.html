@@ -1,0 +1,1299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HTML &amp; CSS Reviewer — Interactive</title>
+
+<!-- =========================================================
+     CodeMirror 5 (syntax highlighting) — loaded from CDN.
+     If you work offline, download these files locally and
+     point the href/src attributes at your local copies.
+     ========================================================= -->
+<link rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css">
+<link rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/theme/dracula.min.css">
+
+<style>
+/* =========================================================
+   DESIGN TOKENS
+   ========================================================= */
+:root {
+  --bg:        #0b1120;
+  --panel:     #131c2e;
+  --panel-2:   #0e1626;
+  --border:    #24334c;
+  --text:      #e8eefb;
+  --muted:     #8fa2bd;
+  --accent:    #4f8ef7;
+  --accent-bg: rgba(79, 142, 247, .15);
+  --header-h:  64px;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--text);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+}
+
+/* =========================================================
+   TOP BAR + LESSON TABS
+   ========================================================= */
+.topbar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  height: var(--header-h);
+  padding: 0 16px;
+  background: linear-gradient(180deg, #16213a, #101a2c);
+  border-bottom: 1px solid var(--border);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  white-space: nowrap;
+  font-weight: 700;
+  letter-spacing: .3px;
+}
+
+.brand .dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 12px var(--accent);
+}
+
+.brand small {
+  display: block;
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.tabs {
+  flex: 1 1 auto;
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 6px 0;
+  scrollbar-width: thin;
+}
+
+.tab {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 7px 12px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background .18s, color .18s, border-color .18s;
+}
+
+.tab:hover { background: rgba(255, 255, 255, .05); color: var(--text); }
+
+.tab .num  { font-size: 10px; letter-spacing: .08em; text-transform: uppercase; opacity: .85; }
+.tab .name { font-size: 13px; font-weight: 600; }
+
+.tab.active {
+  background: var(--accent-bg);
+  border-color: rgba(79, 142, 247, .5);
+  color: #fff;
+}
+
+/* =========================================================
+   SPLIT-SCREEN WORKSPACE
+   ========================================================= */
+.workspace {
+  flex: 1 1 auto;
+  display: grid;
+  grid-template-columns: 1fr 1fr;   /* left = preview | right = editor */
+  gap: 12px;
+  padding: 12px;
+  min-height: 0;
+}
+
+.pane {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  overflow: hidden;
+}
+
+.pane-head {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  background: var(--panel-2);
+  border-bottom: 1px solid var(--border);
+}
+
+.pane-title {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.spacer { flex: 1 1 auto; }
+
+.example-label {
+  max-width: 42%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  color: var(--accent);
+}
+
+/* ---------- Buttons ---------- */
+.btn {
+  padding: 5px 11px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: #1b263b;
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  transition: background .15s, border-color .15s;
+}
+
+.btn:hover { background: #24334c; border-color: #33507a; }
+
+/* ---------- Quick example chips ---------- */
+.quickbar {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 9px 10px;
+  background: #101a2c;
+  border-bottom: 1px solid var(--border);
+}
+
+.quickbar::before {
+  content: "Quick examples:";
+  align-self: center;
+  margin-right: 2px;
+  font-size: 11px;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.chip {
+  padding: 5px 11px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: #182338;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background .15s, color .15s, border-color .15s;
+}
+
+.chip:hover { background: #1e2c46; border-color: #3a5686; color: var(--text); }
+
+.chip.active {
+  background: var(--accent-bg);
+  border-color: rgba(79, 142, 247, .6);
+  color: #cfe0ff;
+}
+
+/* ---------- Live preview iframe ---------- */
+#preview {
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 0;
+  border: 0;
+  background: #ffffff;
+  display: block;
+}
+
+/* ---------- Editor area (CodeMirror or fallback textarea) ---------- */
+.editor-wrap {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  background: #0a1120;
+}
+
+/* Make CodeMirror fill the whole wrapper */
+.editor-wrap .CodeMirror {
+  position: absolute;
+  inset: 0;
+  height: auto !important;
+  font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+/* Slightly wider gutter + softer look */
+.editor-wrap .CodeMirror-gutters { border-right: 1px solid #1c2740; }
+
+/* Fallback textarea (only used if the CDN could not be reached) */
+#editor {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 14px 16px;
+  border: 0;
+  outline: none;
+  resize: none;
+  background: #0a1120;
+  color: #d7e3f5;
+  font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+  font-size: 13px;
+  line-height: 1.6;
+  tab-size: 2;
+  white-space: pre;
+  overflow: auto;
+  caret-color: var(--accent);
+}
+
+/* ---------- Scrollbars ---------- */
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+  background: #2b3b58;
+  border: 2px solid transparent;
+  border-radius: 6px;
+  background-clip: content-box;
+}
+::-webkit-scrollbar-thumb:hover { background: #3b5079; background-clip: content-box; }
+
+/* =========================================================
+   RESPONSIVE — stack panes on narrow screens
+   ========================================================= */
+@media (max-width: 900px) {
+  html, body { height: auto; }
+  body { display: block; overflow: visible; }
+
+  .topbar {
+    height: auto;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 10px 12px;
+  }
+
+  .tabs { width: 100%; }
+
+  .workspace {
+    grid-template-columns: 1fr;
+    gap: 12px;
+    padding: 10px;
+  }
+
+  .pane { height: 70vh; }
+}
+</style>
+</head>
+
+<body>
+
+<!-- ==========================================================
+     TOP NAVIGATION
+     ========================================================== -->
+<header class="topbar">
+  <div class="brand">
+    <span class="dot"></span>
+    <span>
+      HTML &amp; CSS Reviewer
+      <small>Live preview + editable code</small>
+    </span>
+  </div>
+  <nav class="tabs" id="tabs" aria-label="Lessons"></nav>
+</header>
+
+<!-- ==========================================================
+     SPLIT-SCREEN WORKSPACE
+     ========================================================== -->
+<main class="workspace">
+
+  <!-- LEFT: live preview -->
+  <section class="pane">
+    <div class="pane-head">
+      <span class="pane-title">Live Preview</span>
+      <span class="spacer"></span>
+      <button class="btn" id="refreshBtn" type="button">Refresh</button>
+    </div>
+    <iframe id="preview" title="Live preview of the code"></iframe>
+  </section>
+
+  <!-- RIGHT: code editor -->
+  <section class="pane">
+    <div class="pane-head">
+      <span class="pane-title">Code Editor</span>
+      <span class="example-label" id="exampleLabel"></span>
+      <span class="spacer"></span>
+      <button class="btn" id="resetBtn" type="button">Reset example</button>
+    </div>
+
+    <!-- Quick example buttons are generated by JavaScript -->
+    <div class="quickbar" id="quickExamples"></div>
+
+    <div class="editor-wrap">
+      <textarea id="editor" spellcheck="false" autocomplete="off"
+                autocapitalize="off" autocorrect="off"></textarea>
+    </div>
+  </section>
+
+</main>
+
+<!-- ==========================================================
+     CodeMirror core + language modes
+     ========================================================== -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/xml/xml.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/javascript/javascript.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/css/css.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/htmlmixed/htmlmixed.min.js"></script>
+
+<!-- ==========================================================
+     APPLICATION JAVASCRIPT
+     ========================================================== -->
+<script>
+(function () {
+  'use strict';
+
+  /* =========================================================
+     1. LESSON CONTENT
+     ---------------------------------------------------------
+     Every example is a COMPLETE HTML document. It is pushed
+     into the iframe through the `srcdoc` property.
+
+     To add a new example:  add another  "Name": `code`  entry
+     to the relevant `examples` object. Nothing else to do.
+
+     NOTE: no W3Schools URLs are used anywhere (per the brief).
+     ========================================================= */
+
+  /* Contents of the simulated "styles.css" file used by
+     Lesson 8 → "External CSS (Simulated)". */
+  var SIMULATED_STYLESHEET = [
+    '/* ----- simulated contents of styles.css ----- */',
+    'body { background-color: powderblue; }',
+    'h1   { color: blue; }',
+    'p    { color: red; }'
+  ].join('\n');
+
+  var LESSONS = {
+
+    /* -------------------------------------------------------
+       LESSON 6 — HTML LINKS
+       ------------------------------------------------------- */
+    links: {
+      short: 'Lesson 6',
+      name:  'HTML Links',
+      examples: {
+
+        'Basic Link': `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Basic Link</title>
+</head>
+<body style="font-family: Arial, sans-serif; padding: 24px;">
+
+  <h2>Basic Link</h2>
+  <p>The &lt;a&gt; tag defines a hyperlink. Its most important attribute is
+     <strong>href</strong>, which holds the destination address.</p>
+
+  <!-- href = the address the link goes to -->
+  <a href="https://www.example.com">Visit Example.com</a>
+
+  <hr>
+
+  <p>A link does not have to be text — it can be any HTML element.</p>
+  <p>
+    Read the reference at
+    <a href="https://developer.mozilla.org/en-US/docs/Web/HTML/Element/a">MDN Web Docs</a>.
+  </p>
+
+  <p>By default, links are underlined and coloured by the browser:</p>
+  <ul>
+    <li>An <em>unvisited</em> link is blue</li>
+    <li>A <em>visited</em> link is purple</li>
+    <li>An <em>active</em> link is red</li>
+  </ul>
+
+</body>
+</html>`,
+
+        'Target Attribute': `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>target Attribute</title>
+</head>
+<body style="font-family: Arial, sans-serif; padding: 24px;">
+
+  <h2>target="_blank"</h2>
+  <p>Opens the link in a <strong>new</strong> tab or window:</p>
+  <a href="https://www.example.com" target="_blank" rel="noopener">
+    Open Example.com in a new tab
+  </a>
+
+  <hr>
+
+  <h2>target="_self" (the default)</h2>
+  <p>Opens the link in the <strong>same</strong> tab:</p>
+  <a href="https://www.example.org" target="_self">
+    Open Example.org in this tab
+  </a>
+
+  <hr>
+
+  <p><em>Tip: add <code>rel="noopener"</code> whenever you use
+     <code>target="_blank"</code> — it is a security best practice.</em></p>
+
+</body>
+</html>`,
+
+        'Internal Anchor': `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Internal Anchor</title>
+</head>
+<body style="font-family: Arial, sans-serif; padding: 24px;">
+
+  <h2>Internal Anchor</h2>
+  <p>Click the link to jump to another part of <strong>this same page</strong>:</p>
+
+  <!-- href="#name" jumps to the element whose name/id matches -->
+  <p><a href="#chapter4">Jump to Chapter 4</a></p>
+
+  <!-- filler so you can actually see the jump happen -->
+  <div style="height: 600px;"></div>
+
+  <!-- The anchor target. name="..." is the classic syntax;
+       id="..." is the modern HTML5 equivalent. -->
+  <a name="chapter4"></a>
+  <h2>Chapter 4</h2>
+  <p>You have arrived at the anchor target.</p>
+
+</body>
+</html>`,
+
+        'Email Link': `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Email Link</title>
+</head>
+<body style="font-family: Arial, sans-serif; padding: 24px;">
+
+  <h2>Email Link</h2>
+  <p>A <strong>mailto:</strong> link opens the visitor's e-mail program.</p>
+
+  <p><a href="mailto:someone@example.com">Send email</a></p>
+
+  <hr>
+
+  <h2>With a subject line</h2>
+  <p>
+    <a href="mailto:someone@example.com?subject=Hello%20again">
+      Send email with a subject
+    </a>
+  </p>
+
+  <hr>
+
+  <h2>With cc and a message body</h2>
+  <p>
+    <a href="mailto:someone@example.com?cc=other@example.com&body=Hi%20there">
+      Send email with cc and body text
+    </a>
+  </p>
+
+</body>
+</html>`,
+
+        'Image Link': `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Image Link</title>
+</head>
+<body style="font-family: Arial, sans-serif; padding: 24px;">
+
+  <h2>Image Link</h2>
+  <p>Put an &lt;img&gt; tag <strong>inside</strong> an &lt;a&gt; tag to make
+     the image clickable.</p>
+
+  <!-- The inline SVG below works offline — no image file needed.
+       In real projects you would use:  src="picture.jpg" -->
+  <a href="https://www.example.com" target="_blank">
+    <img src="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='110'><rect width='180' height='110' rx='12' fill='%234f8ef7'/><text x='90' y='63' font-family='Arial' font-size='20' fill='white' text-anchor='middle'>HTML</text></svg>"
+         alt="HTML tutorial"
+         style="width:180px;height:110px;border:0;">
+  </a>
+
+  <p>Clicking the image follows the link.</p>
+
+</body>
+</html>`
+      }
+    },
+
+    /* -------------------------------------------------------
+       LESSON 7 — HTML FORMS
+       ------------------------------------------------------- */
+    forms: {
+      short: 'Lesson 7',
+      name:  'HTML Forms',
+      examples: {
+
+        'Full Registration Form': `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>HTML Form</title>
+  <style>
+    body   { font-family: Arial, sans-serif; padding: 24px; }
+    form   { max-width: 460px; }
+    label  { display: block; margin-top: 12px; font-weight: bold; }
+    input[type="text"], input[type="email"], select, textarea {
+      width: 100%;
+      margin-top: 4px;
+      padding: 6px;
+      box-sizing: border-box;
+    }
+    fieldset { margin-top: 14px; border: 1px solid #cccccc; padding: 10px; }
+    fieldset label { display: inline; margin-top: 0; font-weight: normal; }
+    button { margin-top: 16px; padding: 8px 16px; }
+  </style>
+</head>
+<body>
+
+  <h2>Training Registration</h2>
+
+  <form>
+    <label for="fname">First name</label>
+    <input type="text" id="fname" name="firstname" placeholder="Your name..">
+
+    <label for="lname">Last name</label>
+    <input type="text" id="lname" name="lastname" placeholder="Your last name..">
+
+    <label for="email">Email</label>
+    <input type="email" id="email" name="email" placeholder="you@example.com">
+
+    <fieldset>
+      <legend>Job Function</legend>
+
+      <input type="radio" id="cm" name="jobfunction" value="campaign" checked>
+      <label for="cm">Campaign Management</label><br>
+
+      <input type="radio" id="crm" name="jobfunction" value="crm">
+      <label for="crm">CRM Administration</label><br>
+
+      <input type="radio" id="dev" name="jobfunction" value="developer">
+      <label for="dev">Developer</label>
+    </fieldset>
+
+    <label for="date">Preferred training date</label>
+    <select id="date" name="date">
+      <option value="jan">January 10</option>
+      <option value="feb" selected>February 14</option>
+      <option value="mar">March 20</option>
+    </select>
+
+    <label for="diet">Dietary Requirements</label>
+    <textarea id="diet" name="diet" rows="4"
+              placeholder="E.g. vegetarian, no nuts..."></textarea>
+
+    <button type="submit">Submit</button>
+    <button type="reset">Cancel</button>
+  </form>
+
+</body>
+</html>`,
+
+        'Text Inputs': `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Text Inputs</title>
+</head>
+<body style="font-family: Arial, sans-serif; padding: 24px;">
+
+  <h2>Text Inputs</h2>
+  <p>The &lt;input&gt; element is the most used form element.</p>
+
+  <form>
+    <label for="fname">First name:</label><br>
+    <input type="text" id="fname" name="fname" value="John"><br><br>
+
+    <label for="lname">Last name:</label><br>
+    <input type="text" id="lname" name="lname" value="Doe"><br><br>
+
+    <label for="email">Email:</label><br>
+    <input type="email" id="email" name="email" placeholder="you@example.com">
+  </form>
+
+</body>
+</html>`,
+
+        'Radio Buttons': `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Radio Buttons</title>
+</head>
+<body style="font-family: Arial, sans-serif; padding: 24px;">
+
+  <h2>Radio Buttons</h2>
+  <p>Choose <strong>one</strong> job function:</p>
+
+  <form>
+    <!-- All radio buttons share the same name,
+         so only ONE option can be selected at a time. -->
+    <input type="radio" id="cm" name="jobfunction" value="campaign" checked>
+    <label for="cm">Campaign Management</label><br>
+
+    <input type="radio" id="crm" name="jobfunction" value="crm">
+    <label for="crm">CRM Administration</label><br>
+
+    <input type="radio" id="dev" name="jobfunction" value="developer">
+    <label for="dev">Developer</label>
+  </form>
+
+  <p><em>The <code>checked</code> attribute pre-selects an option.</em></p>
+
+</body>
+</html>`,
+
+        'Dropdown (Select)': `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Dropdown / Select</title>
+</head>
+<body style="font-family: Arial, sans-serif; padding: 24px;">
+
+  <h2>Dropdown / Select</h2>
+
+  <form>
+    <label for="date">Select a training date:</label><br><br>
+    <select id="date" name="date">
+      <option value="jan">January 10</option>
+      <option value="feb" selected>February 14</option>
+      <option value="mar">March 20</option>
+      <option value="apr">April 18</option>
+    </select>
+  </form>
+
+  <p><em>The <code>&lt;select&gt;</code> element defines a drop-down list
+     and <code>&lt;option&gt;</code> defines the available choices.</em></p>
+
+</body>
+</html>`,
+
+        'Textarea': `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Textarea</title>
+</head>
+<body style="font-family: Arial, sans-serif; padding: 24px;">
+
+  <h2>Textarea</h2>
+  <p>The &lt;textarea&gt; element defines a multi-line input field.</p>
+
+  <form>
+    <label for="diet">Dietary Requirements:</label><br><br>
+    <textarea id="diet" name="diet" rows="5" cols="40"
+              placeholder="Tell us about any dietary requirements..."></textarea>
+  </form>
+
+  <p><em>Use <code>rows</code> and <code>cols</code> to set the visible size.</em></p>
+
+</body>
+</html>`,
+
+        'Submit & Reset': `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Submit &amp; Reset</title>
+</head>
+<body style="font-family: Arial, sans-serif; padding: 24px;">
+
+  <h2>Submit &amp; Reset Buttons</h2>
+
+  <form>
+    <label for="name">Name:</label>
+    <input type="text" id="name" name="name" value="Jane"><br><br>
+
+    <!-- type="submit" sends the form, type="reset" clears it -->
+    <button type="submit">Submit</button>
+    <button type="reset">Cancel</button>
+  </form>
+
+  <p><em>The older syntax does exactly the same thing:</em></p>
+  <pre>&lt;input type="submit" value="Submit"&gt;
+&lt;input type="reset"  value="Cancel"&gt;</pre>
+
+</body>
+</html>`
+      }
+    },
+
+    /* -------------------------------------------------------
+       LESSON 8 — CREATING STYLESHEETS
+       ------------------------------------------------------- */
+    stylesheets: {
+      short: 'Lesson 8',
+      name:  'Stylesheets',
+      examples: {
+
+        'Inline CSS': `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Inline CSS</title>
+</head>
+<body style="font-family: Arial, sans-serif; padding: 24px;">
+
+  <h2>Inline CSS</h2>
+  <p>Inline CSS is applied with the <code>style</code> attribute
+     on a <strong>single</strong> element.</p>
+
+  <h1 style="color:blue;">This is a Blue Heading</h1>
+  <p style="color:red;">This is a red paragraph.</p>
+
+  <p><em>Inline CSS has the highest priority, but it is the least
+     maintainable way to style a page.</em></p>
+
+</body>
+</html>`,
+
+        'Internal CSS': `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Internal CSS</title>
+
+  <!-- An internal stylesheet lives inside a <style> block in <head> -->
+  <style>
+    body { background-color: powderblue; }
+    h1   { color: blue; }
+    p    { color: red; }
+  </style>
+
+</head>
+<body>
+
+  <h1>This is a heading</h1>
+  <p>This is a paragraph.</p>
+  <p>The &lt;style&gt; block is defined inside the &lt;head&gt; section.</p>
+
+</body>
+</html>`,
+
+        'External CSS (Simulated)': `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>External CSS</title>
+
+  <!-- An external stylesheet is a SEPARATE file called styles.css -->
+  <link rel="stylesheet" href="styles.css">
+
+  <!--
+    NOTE FOR THE REVIEWER
+    ---------------------
+    A real external file cannot be loaded inside this sandboxed live
+    preview, so the app automatically injects the contents of
+    styles.css as a <style> block right before rendering.
+
+    Those rules are:
+        body { background-color: powderblue; }
+        h1   { color: blue; }
+        p    { color: red; }
+  -->
+
+</head>
+<body>
+
+  <h1>This is a heading</h1>
+  <p>This is a paragraph.</p>
+  <p>
+    The preview injects the contents of <code>styles.css</code>, so you can
+    see exactly what the external file would do.
+  </p>
+
+</body>
+</html>`
+      }
+    },
+
+    /* -------------------------------------------------------
+       LESSON 9 — STYLING WITH CSS
+       ------------------------------------------------------- */
+    css: {
+      short: 'Lesson 9',
+      name:  'Styling with CSS',
+      examples: {
+
+        'Text & Font Styling': `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Text &amp; Font Styling</title>
+
+  <style>
+    h1 {
+      color: blue;
+      font-family: verdana;
+      font-size: 300%;
+    }
+
+    p {
+      color: red;
+      font-family: courier;
+      font-size: 160%;
+    }
+  </style>
+
+</head>
+<body>
+
+  <h1>This is a heading</h1>
+  <p>This is a paragraph.</p>
+
+</body>
+</html>`,
+
+        'Borders, Padding, Margin': `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Borders, Padding, Margin</title>
+
+  <style>
+    p {
+      border: 1px solid powderblue;  /* the outline          */
+      padding: 30px;                 /* space INSIDE border  */
+      margin: 50px;                  /* space OUTSIDE border */
+    }
+  </style>
+
+</head>
+<body>
+
+  <h2>Borders, Padding &amp; Margin</h2>
+
+  <p>
+    This paragraph has a 1px solid powderblue border,
+    30px of padding inside the border and 50px of margin outside it.
+  </p>
+
+</body>
+</html>`,
+
+        'Background & Alignment': `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Background &amp; Alignment</title>
+</head>
+<body style="padding: 24px;">
+
+  <h2>Background &amp; Alignment (inline CSS)</h2>
+
+  <h1 style="background-color:powderblue; color:blue; text-align:center;">
+    This is a heading
+  </h1>
+
+  <p style="background-color:tomato; color:white; text-align:center;">
+    This is a paragraph.
+  </p>
+
+</body>
+</html>`
+      }
+    },
+
+    /* -------------------------------------------------------
+       LESSON 10 — SELECTORS, DIV, SPAN
+       ------------------------------------------------------- */
+    selectors: {
+      short: 'Lesson 10',
+      name:  'Selectors, Div, Span',
+      examples: {
+
+        'Element & ID Selectors': `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Element &amp; ID Selectors</title>
+
+  <style>
+    /* ELEMENT selector: targets EVERY <p> on the page */
+    p {
+      text-align: center;
+      color: red;
+    }
+
+    /* ID selector (#): targets ONLY the element with id="para1".
+       An ID is more specific, so it wins for that one paragraph. */
+    #para1 {
+      text-align: center;
+      color: blue;
+    }
+  </style>
+
+</head>
+<body>
+
+  <h2>Element &amp; ID Selectors</h2>
+
+  <p>Every paragraph is centered and red (element selector).</p>
+  <p id="para1">This one has id="para1", so the ID selector makes it blue.</p>
+  <p>Back to red again.</p>
+
+</body>
+</html>`,
+
+        'Class Selector': `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Class Selector</title>
+
+  <style>
+    /* CLASS selector (.): reusable on as many elements as you like */
+    .center {
+      text-align: center;
+      color: red;
+    }
+  </style>
+
+</head>
+<body>
+
+  <h2>Class Selector</h2>
+
+  <p class="center">This paragraph refers to a class called "center".</p>
+  <p class="center">This one uses the very same class.</p>
+  <p>This paragraph is not affected.</p>
+
+  <p><em>An element can hold several classes:
+     <code>class="center big"</code>.</em></p>
+
+</body>
+</html>`,
+
+        'Universal & Grouping Selectors': `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Universal &amp; Grouping Selectors</title>
+
+  <style>
+    /* 1) UNIVERSAL selector (*): matches EVERY element */
+    * {
+      text-align: center;
+      color: blue;
+    }
+
+    /* 2) GROUPING selector: one rule for several elements at once.
+          It is declared afterwards, so it wins for h1, h2 and p. */
+    h1, h2, p {
+      color: red;
+    }
+  </style>
+
+</head>
+<body>
+
+  <h1>Heading 1</h1>
+  <h2>Heading 2</h2>
+  <p>Paragraph</p>
+  <div>A div &mdash; still blue, because it is not in the group.</div>
+
+</body>
+</html>`,
+
+        'Span vs Div': `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Span vs Div</title>
+
+  <style>
+    /* span = INLINE container: only as wide as its content */
+    .firstwords {
+      color: blue;
+      font-variant: small-caps;
+    }
+
+    /* div = BLOCK container: starts on a new line, full width */
+    .note {
+      border: 1px solid #cccccc;
+      background-color: #f4f4f4;
+      color: #333333;
+      padding: 10px;
+      margin: 12px 0;
+    }
+  </style>
+
+</head>
+<body>
+
+  <h2>Span (inline)</h2>
+  <p>
+    <span class="firstwords">The first words</span>
+    of this paragraph are wrapped in a span and shown in small caps.
+  </p>
+
+  <h2>Div (block)</h2>
+  <div class="note">
+    <h3>A note</h3>
+    <p>The div is a block-level element: it starts on a new line and takes
+       up the full width available.</p>
+  </div>
+
+</body>
+</html>`
+      }
+    }
+  };
+
+  /* =========================================================
+     2. DOM REFERENCES
+     ========================================================= */
+  var tabsEl       = document.getElementById('tabs');
+  var quickEl      = document.getElementById('quickExamples');
+  var textareaEl   = document.getElementById('editor');
+  var previewEl    = document.getElementById('preview');
+  var exampleLabel = document.getElementById('exampleLabel');
+  var resetBtn     = document.getElementById('resetBtn');
+  var refreshBtn   = document.getElementById('refreshBtn');
+
+  /* =========================================================
+     3. STATE
+     ========================================================= */
+  var activeLessonKey  = Object.keys(LESSONS)[0]; // "links"
+  var activeExampleKey = null;
+  var cm               = null;   // CodeMirror instance (null = fallback textarea)
+
+  function currentLesson() { return LESSONS[activeLessonKey]; }
+  function exampleKeys()   { return Object.keys(currentLesson().examples); }
+  function originalCode()  { return currentLesson().examples[activeExampleKey]; }
+
+  /* =========================================================
+     4. EDITOR ABSTRACTION
+     ---------------------------------------------------------
+     These three helpers hide the difference between CodeMirror
+     and the plain-textarea fallback.
+     ========================================================= */
+  function getCode() {
+    return cm ? cm.getValue() : textareaEl.value;
+  }
+
+  function setCode(value) {
+    if (cm) {
+      cm.setValue(value);
+      cm.scrollTo(0, 0);
+      cm.clearHistory();          // so "Reset" starts a clean undo history
+    } else {
+      textareaEl.value = value;
+      textareaEl.scrollTop = 0;
+    }
+  }
+
+  /* =========================================================
+     5. PREVIEW RENDERING
+     ========================================================= */
+
+  /**
+   * Converts editor source into the document fed to the iframe.
+   * The only transformation: a <link href="styles.css"> is replaced
+   * by a real <style> block so the "External CSS" demo is visible.
+   */
+  function buildPreview(code) {
+    return code.replace(
+      /<link[^>]*href\s*=\s*["']styles\.css["'][^>]*>/i,
+      '<style>\n' + SIMULATED_STYLESHEET + '\n</style>'
+    );
+  }
+
+  /** Push the current editor contents into the iframe. */
+  function renderPreview() {
+    previewEl.srcdoc = buildPreview(getCode());
+  }
+
+  /* Small debounce so fast typing does not reload the iframe
+     dozens of times per second (still feels instant). */
+  var renderTimer = null;
+  function scheduleRender() {
+    clearTimeout(renderTimer);
+    renderTimer = setTimeout(renderPreview, 150);
+  }
+
+  /* =========================================================
+     6. UI RENDERING (tabs + quick example chips)
+     ========================================================= */
+
+  function renderTabs() {
+    tabsEl.innerHTML = '';
+
+    Object.keys(LESSONS).forEach(function (key) {
+      var lesson = LESSONS[key];
+
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'tab' + (key === activeLessonKey ? ' active' : '');
+      btn.setAttribute('role', 'tab');
+      btn.innerHTML =
+        '<span class="num">'  + lesson.short + '</span>' +
+        '<span class="name">' + lesson.name  + '</span>';
+
+      btn.addEventListener('click', function () { selectLesson(key); });
+      tabsEl.appendChild(btn);
+    });
+  }
+
+  function renderQuickExamples() {
+    quickEl.innerHTML = '';
+
+    exampleKeys().forEach(function (name) {
+      var chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'chip' + (name === activeExampleKey ? ' active' : '');
+      chip.textContent = name;
+
+      chip.addEventListener('click', function () { loadExample(name); });
+      quickEl.appendChild(chip);
+    });
+  }
+
+  /* =========================================================
+     7. ACTIONS
+     ========================================================= */
+
+  /** Load one example into the editor and refresh the preview. */
+  function loadExample(name) {
+    activeExampleKey = name;
+
+    setCode(currentLesson().examples[name]);
+    exampleLabel.textContent = currentLesson().short + ' · ' + name;
+
+    renderQuickExamples();
+    renderPreview();          // immediate, not debounced
+  }
+
+  /** Switch lesson tab (loads that lesson's first example). */
+  function selectLesson(key) {
+    activeLessonKey = key;
+    renderTabs();
+    loadExample(exampleKeys()[0]);
+  }
+
+  /* =========================================================
+     8. INITIALISE THE EDITOR
+     ========================================================= */
+  function initEditor() {
+
+    /* ---- Preferred path: CodeMirror with HTML syntax highlighting ---- */
+    if (window.CodeMirror) {
+      cm = CodeMirror.fromTextArea(textareaEl, {
+        mode: 'htmlmixed',          // colours HTML tags, attributes, CSS, JS
+        theme: 'dracula',           // dark theme
+        lineNumbers: true,
+        lineWrapping: false,
+        tabSize: 2,
+        indentUnit: 2,
+        indentWithTabs: false,
+        autoCloseTags: true,
+        matchBrackets: true,
+        extraKeys: {
+          /* Tab inserts two spaces instead of leaving the editor */
+          Tab: function (editor) {
+            editor.replaceSelection('  ', 'end');
+          },
+          'Shift-Tab': 'indentLess'
+        }
+      });
+
+      /* Live update as the user types */
+      cm.on('change', scheduleRender);
+      return;
+    }
+
+    /* ---- Fallback: plain textarea (CDN unavailable / offline) ---- */
+    console.warn('[Reviewer] CodeMirror not found — using a plain textarea.');
+    textareaEl.addEventListener('input', scheduleRender);
+    textareaEl.addEventListener('keydown', function (event) {
+      if (event.key !== 'Tab') return;
+      event.preventDefault();
+      var start = textareaEl.selectionStart;
+      var end   = textareaEl.selectionEnd;
+      textareaEl.value =
+        textareaEl.value.slice(0, start) + '  ' + textareaEl.value.slice(end);
+      textareaEl.selectionStart = textareaEl.selectionEnd = start + 2;
+      scheduleRender();
+    });
+  }
+
+  /* =========================================================
+     9. STATIC BUTTON LISTENERS
+     ========================================================= */
+
+  /* Reset: restore the untouched code of the current example. */
+  resetBtn.addEventListener('click', function () {
+    setCode(originalCode());
+    renderPreview();
+  });
+
+  /* Manual refresh: useful if a link inside the preview navigated away. */
+  refreshBtn.addEventListener('click', renderPreview);
+
+  /* =========================================================
+     10. BOOT
+     ========================================================= */
+  initEditor();
+  renderTabs();
+  loadExample(exampleKeys()[0]);
+
+})();
+</script>
+
+</body>
+</html>
